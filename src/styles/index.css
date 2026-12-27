@@ -55,8 +55,16 @@
   html,
   body,
   #root {
-    height: 100%;
-    overflow: hidden;
+    min-height: 100%;
+  }
+
+  @media (min-width: 1024px) {
+    html,
+    body,
+    #root {
+      height: 100%;
+      overflow: hidden;
+    }
   }
 
   body {
@@ -146,8 +154,8 @@
 
   .media-timeline .timeline-editor-action-left-stretch,
   .media-timeline .timeline-editor-action-right-stretch {
-    width: 8px;
-    background: hsl(var(--primary-foreground) / 0.18);
+    width: 12px;
+    background: hsl(var(--primary-foreground) / 0.24);
   }
 
   .media-timeline .timeline-editor-cursor {

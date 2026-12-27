@@ -46,7 +46,7 @@ export default function Dropzone({
       <button
         type="button"
         className={cn(
-          "group relative flex h-full min-h-44 w-full flex-col items-center justify-center overflow-hidden rounded-lg border border-dashed px-6 py-8 text-center transition-colors",
+          "group relative flex h-full min-h-36 w-full flex-col items-center justify-center overflow-hidden rounded-lg border border-dashed px-6 py-6 text-center transition-colors sm:min-h-44 sm:py-8",
           "border-foreground/20 bg-card hover:border-primary hover:bg-primary/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
           dragActive && "border-primary bg-primary/5 shadow-[0_0_0_4px_hsl(var(--primary)/0.08)]",
         )}

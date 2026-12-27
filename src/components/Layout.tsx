@@ -4,9 +4,9 @@ import VideoToX from "@/pages/VideoToX";
 
 export default function Layout() {
   return (
-    <div className="flex h-dvh min-h-0 flex-col overflow-hidden bg-background">
+    <div className="flex min-h-dvh flex-col bg-background lg:h-dvh lg:min-h-0 lg:overflow-hidden">
       <Header />
-      <main className="min-h-0 flex-1 overflow-hidden">
+      <main className="flex flex-1 flex-col lg:min-h-0 lg:overflow-hidden">
         <VideoToX />
       </main>
       <Toaster />

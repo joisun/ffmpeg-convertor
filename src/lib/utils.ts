@@ -48,6 +48,20 @@ export function formatTimecode(value: number): string {
     .join(":")}.${String(milliseconds).padStart(3, "0")}`;
 }
 
+export function formatCompactTimecode(value: number): string {
+  const safeValue = Number.isFinite(value) ? Math.max(0, value) : 0;
+  const totalTenths = Math.round(safeValue * 10);
+  const hours = Math.floor(totalTenths / 36_000);
+  const minutes = Math.floor((totalTenths % 36_000) / 600);
+  const seconds = Math.floor((totalTenths % 600) / 10);
+  const tenths = totalTenths % 10;
+
+  if (hours > 0) {
+    return `${hours}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}.${tenths}`;
+  }
+  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}.${tenths}`;
+}
+
 export function parseTimecodeToSeconds(value: string): number | null {
   const trimmed = value.trim();
   if (!trimmed) return null;

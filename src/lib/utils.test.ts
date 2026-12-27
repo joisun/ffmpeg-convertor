@@ -5,6 +5,7 @@ import {
   OUTPUT_FORMATS,
   OUTPUT_PROFILES,
   extractFFmpegError,
+  formatCompactTimecode,
   formatFileSize,
   formatTimecode,
   generateFFmpegCommand,
@@ -239,6 +240,8 @@ describe("display and media helpers", () => {
     expect(secondsToTime(3661.9)).toBe("01:01:01");
     expect(secondsToTime(Number.NaN)).toBe("00:00:00");
     expect(formatTimecode(62.5)).toBe("00:01:02.500");
+    expect(formatCompactTimecode(62.54)).toBe("01:02.5");
+    expect(formatCompactTimecode(3662.5)).toBe("1:01:02.5");
     expect(parseTimecodeToSeconds("00:01:02.500")).toBe(62.5);
     expect(parseTimecodeToSeconds("01:30")).toBe(90);
     expect(parseTimecodeToSeconds("12.5")).toBe(12.5);

@@ -26,7 +26,7 @@ export default function Header() {
   const nextTheme = theme === "dark" ? "light" : "dark";
 
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b bg-card px-3 sm:px-4">
+    <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center justify-between gap-4 border-b bg-card/95 px-3 backdrop-blur sm:h-14 sm:px-4 lg:static lg:bg-card">
       <div className="flex min-w-0 items-center gap-2.5" aria-label="FFmpeg Converter 视频工作台">
         <img
           src={`${import.meta.env.BASE_URL}logo.svg`}

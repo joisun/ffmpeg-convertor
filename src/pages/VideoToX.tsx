@@ -1,6 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   CheckCircledIcon,
+  ChevronDownIcon,
   CopyIcon,
   Cross2Icon,
   DownloadIcon,
@@ -48,6 +49,7 @@ import {
   type RateControlMode,
   type TrimRange,
   type VideoPreset,
+  cn,
   formatFileSize,
   generateFFmpegCommand,
   get24HourTimeStringSuffix,
@@ -65,6 +67,13 @@ const PRESET_LABELS: Record<VideoPreset, string> = {
   veryfast: "快速 (veryfast)",
   fast: "均衡 (fast)",
   medium: "标准 (medium)",
+};
+
+const PRESET_SHORT_LABELS: Record<VideoPreset, string> = {
+  ultrafast: "极速",
+  veryfast: "快速",
+  fast: "均衡",
+  medium: "标准",
 };
 
 const formSchema = z
@@ -183,6 +192,8 @@ export default function VideoToX() {
   const [sourceMeta, setSourceMeta] = useState<SourceVideoMetadata | null>(null);
   const [trim, setTrim] = useState<TrimRange | null>(null);
   const [showCommand, setShowCommand] = useState(false);
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [logsExpanded, setLogsExpanded] = useState(false);
   const [actionMessage, setActionMessage] = useState("");
   const logRef = useRef<HTMLPreElement | null>(null);
   const { toast } = useToast();
@@ -210,8 +221,28 @@ export default function VideoToX() {
   const filetype = watchedValues.filetype;
   const rateControl = watchedValues.rateControl;
   const outputProfile = OUTPUT_PROFILES[filetype];
+  const hasMultipleRateControls = outputProfile.rateControlModes.length > 1;
+  const hasBitrateControl = rateControl === "bitrate";
+  const hasQualityControl = rateControl === "quality" && Boolean(outputProfile.quality);
+  const hasLoopControl = Boolean(outputProfile.loop);
+  const hasPixelFormatControl = outputProfile.pixelFormats.length > 0;
+  const hasPresetControl = Boolean(outputProfile.presets);
+  const hasAdvancedControls = hasPixelFormatControl || hasPresetControl;
+
+  const hasAdvancedError = Boolean(form.formState.errors.pix_fmt || form.formState.errors.preset);
+  const isAdvancedOpen = showAdvanced || hasAdvancedError;
+  const isLogsOpen = logsExpanded || isBusy || Boolean(ffmpeg.error);
 
   const sourceEvenWidth = sourceMeta?.width ? getDefaultOutputWidth(sourceMeta.width, 5000) : null;
+
+  const advancedSummary = [
+    hasPresetControl
+      ? PRESET_SHORT_LABELS[watchedValues.preset ?? outputProfile.defaultPreset ?? "veryfast"]
+      : null,
+    hasPixelFormatControl ? (watchedValues.pix_fmt === "none" ? "自动像素" : watchedValues.pix_fmt) : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   const liveCommand = useMemo(() => {
     if (!showCommand) return "";
@@ -408,43 +439,40 @@ export default function VideoToX() {
     file && ffmpeg.lastOutput ? formatSizeDelta(file.size, ffmpeg.lastOutput.size) : null;
 
   return (
-    <div className="grid h-full min-h-0 grid-rows-[minmax(0,1fr)_minmax(17rem,42vh)] overflow-hidden lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-1">
-      <section className="flex min-h-0 min-w-0 flex-col bg-muted/30 p-2.5 sm:p-3" aria-label="视频预览与剪辑">
-        <div className="mb-2 flex h-9 shrink-0 items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className="font-mono text-[9px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-              Source / Preview
-            </p>
-            <p className="truncate text-xs font-medium">
-              {file ? file.name : "尚未选择视频"}
-            </p>
-          </div>
-          {file && (
-            <div className="flex shrink-0 items-center gap-2">
-              <span className="hidden font-mono text-[10px] text-muted-foreground sm:inline">
+    <div className="flex flex-1 flex-col lg:grid lg:h-full lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_23rem] lg:overflow-hidden">
+      <section
+        className="flex flex-col bg-muted/30 p-2.5 sm:p-3 lg:min-h-0 lg:min-w-0"
+        aria-label="视频预览与剪辑"
+      >
+        {file && (
+          <div className="mb-2 flex shrink-0 items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="truncate text-xs font-medium text-foreground">{file.name}</p>
+              <p className="truncate font-mono text-[10px] text-muted-foreground">
                 {sourceMeta && sourceMeta.width > 0
                   ? `${sourceMeta.width}×${sourceMeta.height} · `
                   : ""}
-                {formatFileSize(file.size)} · {file.type || "unknown"}
-              </span>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-8 px-2.5"
-                disabled={isBusy}
-                onClick={removeFile}
-              >
-                <Cross2Icon className="mr-1.5" />移除
-              </Button>
+                {formatFileSize(file.size)}
+                {file.type ? ` · ${file.type}` : ""}
+              </p>
             </div>
-          )}
-        </div>
-        <div className="min-h-0 flex-1">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-8 shrink-0 px-2.5"
+              disabled={isBusy}
+              onClick={removeFile}
+            >
+              <Cross2Icon className="mr-1" />移除
+            </Button>
+          </div>
+        )}
+        <div className="lg:min-h-0 lg:flex-1">
           {file && videoSrc ? (
             <Suspense
               fallback={
-                <div className="flex h-full items-center justify-center rounded-lg border bg-card text-xs text-muted-foreground">
+                <div className="flex h-48 items-center justify-center rounded-lg border bg-card text-xs text-muted-foreground lg:h-full">
                   正在加载剪辑器…
                 </div>
               }
@@ -456,24 +484,24 @@ export default function VideoToX() {
               />
             </Suspense>
           ) : (
-            <Dropzone onChange={handleFile} className="h-full" />
+            <Dropzone onChange={handleFile} className="lg:h-full" />
           )}
         </div>
       </section>
 
-      <aside className="flex min-h-0 min-w-0 flex-col border-t bg-card lg:border-l lg:border-t-0" aria-label="输出参数">
-        <div className="flex h-11 shrink-0 items-center justify-between border-b px-3.5">
-          <div>
-            <h1 className="text-sm font-semibold">输出参数</h1>
-            <p className="font-mono text-[9px] uppercase tracking-wider text-muted-foreground">Inspector</p>
-          </div>
-          <span className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
+      <aside
+        className="flex flex-1 flex-col border-t bg-card lg:min-h-0 lg:min-w-0 lg:border-l lg:border-t-0"
+        aria-label="输出参数"
+      >
+        <div className="flex h-10 shrink-0 items-center justify-between border-b px-3.5">
+          <h1 className="text-sm font-semibold">输出参数</h1>
+          <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
             <span className={`size-1.5 rounded-full ${engineStatus.tone}`} />
             {engineStatus.label}
           </span>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
+        <div className="flex-1 p-3 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain">
           <Form {...form}>
             <form
               className="grid grid-cols-2 gap-x-3 gap-y-3"
@@ -492,47 +520,88 @@ export default function VideoToX() {
                   </FormItem>
                 )}
               />
-              <FormField
-                control={form.control}
-                name="rateControl"
-                render={({ field }) => (
-                  <FormItem className="space-y-1.5">
-                    <FormLabel className="text-xs">码率模式</FormLabel>
-                    <Select
-                      value={field.value}
-                      onValueChange={(value) => field.onChange(value as RateControlMode)}
-                      disabled={outputProfile.rateControlModes.length === 1}
-                    >
+
+              {hasMultipleRateControls && (
+                <FormField
+                  control={form.control}
+                  name="rateControl"
+                  render={({ field }) => (
+                    <FormItem className="space-y-1.5">
+                      <FormLabel className="text-xs">码率模式</FormLabel>
+                      <Select
+                        value={field.value}
+                        onValueChange={(value) => field.onChange(value as RateControlMode)}
+                      >
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {outputProfile.rateControlModes.map((mode) => (
+                            <SelectItem key={mode} value={mode}>
+                              {mode === "quality"
+                                ? "恒定质量"
+                                : mode === "bitrate"
+                                  ? "目标码率"
+                                  : "无需设置"}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage className="text-[10px]" />
+                    </FormItem>
+                  )}
+                />
+              )}
+
+              {!hasMultipleRateControls && hasBitrateControl && (
+                <FormField
+                  control={form.control}
+                  name="bitrate"
+                  render={({ field }) => (
+                    <FormItem className="min-w-0 space-y-1.5">
+                      <FormLabel className="text-xs">比特率</FormLabel>
                       <FormControl>
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
+                        <BitRateSelector value={field.value} onValueChange={field.onChange} />
                       </FormControl>
-                      <SelectContent>
-                        {outputProfile.rateControlModes.map((mode) => (
-                          <SelectItem key={mode} value={mode}>
-                            {mode === "quality"
-                              ? "恒定质量"
-                              : mode === "bitrate"
-                                ? "目标码率"
-                                : "无需设置"}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage className="text-[10px]" />
-                  </FormItem>
-                )}
-              />
-              <div className="col-span-2 -mt-1 rounded-md border bg-muted/40 px-2.5 py-2">
-                <p className="font-mono text-[10px] font-medium text-foreground">
+                    </FormItem>
+                  )}
+                />
+              )}
+
+              {!hasMultipleRateControls && hasLoopControl && (
+                <FormField
+                  control={form.control}
+                  name="loop"
+                  render={({ field }) => (
+                    <FormItem className="space-y-1.5">
+                      <FormLabel className="text-xs">循环次数</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          inputMode="numeric"
+                          min={outputProfile.loop?.min}
+                          max={outputProfile.loop?.max}
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage className="text-[10px]" />
+                    </FormItem>
+                  )}
+                />
+              )}
+
+              <div className="col-span-2 -mt-1 flex items-center justify-between gap-2 rounded-md bg-muted/50 px-2.5 py-1.5 text-[11px]">
+                <span className="truncate font-mono text-foreground">
                   {outputProfile.videoCodec}
-                  {outputProfile.audioCodec ? ` + ${outputProfile.audioCodec}` : " · no audio"}
-                </p>
-                <p className="mt-0.5 text-[10px] text-muted-foreground">
+                  {outputProfile.audioCodec ? ` + ${outputProfile.audioCodec}` : " · 无音频"}
+                </span>
+                <span className="truncate text-muted-foreground">
                   {outputProfile.description}
-                </p>
+                </span>
               </div>
+
               <FormField
                 control={form.control}
                 name="width"
@@ -560,6 +629,7 @@ export default function VideoToX() {
                   </FormItem>
                 )}
               />
+
               <FormField
                 control={form.control}
                 name="fps"
@@ -586,159 +656,154 @@ export default function VideoToX() {
                   </FormItem>
                 )}
               />
-              <FormField
-                control={form.control}
-                name="bitrate"
-                render={({ field }) => (
-                  <FormItem className="min-w-0 space-y-1.5">
-                    <FormLabel className="flex justify-between text-xs">
-                      <span>比特率</span>
-                      {rateControl !== "bitrate" && (
-                        <span className="font-normal text-muted-foreground">未启用</span>
-                      )}
-                    </FormLabel>
-                    <FormControl>
-                      <BitRateSelector
-                        value={field.value}
-                        onValueChange={field.onChange}
-                        disabled={rateControl !== "bitrate"}
-                      />
-                    </FormControl>
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="pix_fmt"
-                render={({ field }) => (
-                  <FormItem className="min-w-0 space-y-1.5">
-                    <FormLabel className="flex justify-between text-xs">
-                      <span>像素格式</span>
-                      {outputProfile.pixelFormats.length === 0 && (
-                        <span className="font-normal text-muted-foreground">自动</span>
-                      )}
-                    </FormLabel>
-                    <FormControl>
-                      <ColorSpaceSelector
-                        value={field.value}
-                        onValueChange={field.onChange}
-                        allowedValues={outputProfile.pixelFormats}
-                        disabled={outputProfile.pixelFormats.length === 0}
-                      />
-                    </FormControl>
-                    <FormMessage className="text-[10px]" />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="preset"
-                render={({ field }) => (
-                  <FormItem className="min-w-0 space-y-1.5">
-                    <FormLabel className="flex justify-between text-xs">
-                      <span>编码速度</span>
-                      {!outputProfile.presets && (
-                        <span className="font-normal text-muted-foreground">不支持</span>
-                      )}
-                    </FormLabel>
-                    <Select
-                      value={field.value ?? outputProfile.defaultPreset ?? "veryfast"}
-                      onValueChange={(value) => field.onChange(value as VideoPreset)}
-                      disabled={!outputProfile.presets}
-                    >
+
+              {hasMultipleRateControls && hasBitrateControl && (
+                <FormField
+                  control={form.control}
+                  name="bitrate"
+                  render={({ field }) => (
+                    <FormItem className="col-span-2 min-w-0 space-y-1.5">
+                      <FormLabel className="text-xs">比特率</FormLabel>
                       <FormControl>
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
+                        <BitRateSelector value={field.value} onValueChange={field.onChange} />
                       </FormControl>
-                      <SelectContent>
-                        {H264_PRESETS.map((preset) => (
-                          <SelectItem key={preset} value={preset}>
-                            {PRESET_LABELS[preset]}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage className="text-[10px]" />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="loop"
-                render={({ field }) => (
-                  <FormItem className="space-y-1.5">
-                    <FormLabel className="flex justify-between text-xs">
-                      <span>循环次数</span>
-                      {!outputProfile.loop && (
-                        <span className="font-normal text-muted-foreground">不支持</span>
-                      )}
-                    </FormLabel>
-                    <FormControl>
-                      <Input
-                        type="number"
-                        inputMode="numeric"
-                        min={outputProfile.loop?.min}
-                        max={outputProfile.loop?.max}
-                        disabled={!outputProfile.loop}
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormMessage className="text-[10px]" />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="compression"
-                render={({ field }) => (
-                  <FormItem className="col-span-2 space-y-1.5 border-t pt-3">
-                    <FormLabel className="flex justify-between text-xs">
-                      <span>
-                        {outputProfile.quality?.label ?? "质量参数"}
-                        {outputProfile.quality && (
+                    </FormItem>
+                  )}
+                />
+              )}
+
+              {hasQualityControl && outputProfile.quality && (
+                <FormField
+                  control={form.control}
+                  name="compression"
+                  render={({ field }) => (
+                    <FormItem className="col-span-2 space-y-1.5">
+                      <FormLabel className="flex justify-between text-xs">
+                        <span>
+                          {outputProfile.quality?.label}
                           <span className="ml-1 font-normal text-muted-foreground">
-                            {outputProfile.quality.lowerIsBetter ? "低值质量更高" : "高值质量更高"}
+                            {outputProfile.quality?.lowerIsBetter ? "低值更清晰" : "高值更清晰"}
                           </span>
-                        )}
-                      </span>
-                      <span className="font-mono text-muted-foreground">
-                        {rateControl === "quality" && outputProfile.quality ? field.value : "Disabled"}
-                      </span>
-                    </FormLabel>
-                    <FormControl>
-                      <Slider
-                        className="compact-slider"
-                        value={[field.value]}
-                        max={outputProfile.quality?.max ?? 100}
-                        min={outputProfile.quality?.min ?? 0}
-                        step={outputProfile.quality?.step ?? 1}
-                        disabled={rateControl !== "quality" || !outputProfile.quality}
-                        onValueChange={([value]) => field.onChange(value)}
-                      />
-                    </FormControl>
-                    <FormMessage className="text-[10px]" />
-                  </FormItem>
-                )}
-              />
+                        </span>
+                        <span className="font-mono text-foreground">{field.value}</span>
+                      </FormLabel>
+                      <FormControl>
+                        <Slider
+                          className="compact-slider"
+                          value={[field.value]}
+                          max={outputProfile.quality?.max ?? 100}
+                          min={outputProfile.quality?.min ?? 0}
+                          step={outputProfile.quality?.step ?? 1}
+                          onValueChange={([value]) => field.onChange(value)}
+                        />
+                      </FormControl>
+                      <FormMessage className="text-[10px]" />
+                    </FormItem>
+                  )}
+                />
+              )}
+
               <FormField
                 control={form.control}
                 name="output"
                 render={({ field }) => (
-                  <FormItem className="col-span-2 space-y-1.5 border-t pt-3">
+                  <FormItem className="col-span-2 space-y-1.5">
                     <FormLabel className="text-xs">输出文件名</FormLabel>
-                    <FormControl><Input type="text" placeholder="output" autoComplete="off" {...field} /></FormControl>
+                    <FormControl>
+                      <Input type="text" placeholder="output" autoComplete="off" {...field} />
+                    </FormControl>
                     <FormMessage className="text-[10px]" />
                   </FormItem>
                 )}
               />
+
+              {hasAdvancedControls && (
+                <div className="col-span-2 border-t pt-2.5">
+                  <button
+                    type="button"
+                    className="flex w-full items-center justify-between py-1 text-left text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                    aria-expanded={isAdvancedOpen}
+                    onClick={() => setShowAdvanced((open) => !open)}
+                  >
+                    <span>高级参数</span>
+                    <span className="flex items-center gap-1.5 font-mono text-[11px] font-normal">
+                      <span>{advancedSummary}</span>
+                      <ChevronDownIcon
+                        className={cn(
+                          "size-3.5 transition-transform",
+                          isAdvancedOpen && "rotate-180",
+                        )}
+                      />
+                    </span>
+                  </button>
+
+                  {isAdvancedOpen && (
+                    <div className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-3">
+                      {hasPresetControl && (
+                        <FormField
+                          control={form.control}
+                          name="preset"
+                          render={({ field }) => (
+                            <FormItem className="min-w-0 space-y-1.5">
+                              <FormLabel className="text-xs">编码速度</FormLabel>
+                              <Select
+                                value={field.value ?? outputProfile.defaultPreset ?? "veryfast"}
+                                onValueChange={(value) => field.onChange(value as VideoPreset)}
+                              >
+                                <FormControl>
+                                  <SelectTrigger>
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                  {H264_PRESETS.map((preset) => (
+                                    <SelectItem key={preset} value={preset}>
+                                      {PRESET_LABELS[preset]}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                              <FormMessage className="text-[10px]" />
+                            </FormItem>
+                          )}
+                        />
+                      )}
+
+                      {hasPixelFormatControl && (
+                        <FormField
+                          control={form.control}
+                          name="pix_fmt"
+                          render={({ field }) => (
+                            <FormItem
+                              className={cn(
+                                "min-w-0 space-y-1.5",
+                                !hasPresetControl && "col-span-2",
+                              )}
+                            >
+                              <FormLabel className="text-xs">像素格式</FormLabel>
+                              <FormControl>
+                                <ColorSpaceSelector
+                                  value={field.value}
+                                  onValueChange={field.onChange}
+                                  allowedValues={outputProfile.pixelFormats}
+                                />
+                              </FormControl>
+                              <FormMessage className="text-[10px]" />
+                            </FormItem>
+                          )}
+                        />
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
             </form>
           </Form>
 
           {ffmpeg.lastOutput && (
             <div className="mt-3 flex items-center justify-between gap-2 rounded-md border border-primary/30 bg-primary/5 px-2.5 py-2">
               <div className="min-w-0">
-                <p className="truncate font-mono text-[10px] font-medium text-foreground">
+                <p className="truncate font-mono text-[11px] font-medium text-foreground">
                   {ffmpeg.lastOutput.filename}
                 </p>
                 <p className="font-mono text-[10px] text-muted-foreground">
@@ -746,7 +811,7 @@ export default function VideoToX() {
                   {sizeDelta ? ` (${sizeDelta})` : ""}
                 </p>
               </div>
-              <Button type="button" variant="outline" size="sm" className="h-7 shrink-0 px-2 text-xs" asChild>
+              <Button type="button" variant="outline" size="sm" className="h-8 shrink-0 px-2.5 text-xs" asChild>
                 <a href={ffmpeg.lastOutput.url} download={ffmpeg.lastOutput.filename}>
                   <DownloadIcon className="mr-1" />下载
                 </a>
@@ -760,23 +825,39 @@ export default function VideoToX() {
               <AlertDescription className="break-words">{ffmpeg.error.message}</AlertDescription>
             </Alert>
           )}
+
           <section className="mt-3 overflow-hidden rounded-md border" aria-labelledby="logs-title">
-            <div className="flex items-center justify-between border-b px-2.5 py-2">
+            <button
+              type="button"
+              className="flex w-full items-center justify-between px-2.5 py-2 text-left lg:pointer-events-none"
+              aria-expanded={isLogsOpen}
+              onClick={() => setLogsExpanded((open) => !open)}
+            >
               <h2 id="logs-title" className="text-xs font-medium">FFmpeg 日志</h2>
-              <span className="font-mono text-[9px] uppercase tracking-wider text-muted-foreground">
-                {ffmpeg.logs.length > 0 ? `${ffmpeg.logs.length} lines` : "Waiting"}
+              <span className="flex items-center gap-1 font-mono text-[10px] text-muted-foreground">
+                <span>{ffmpeg.logs.length > 0 ? `${ffmpeg.logs.length} lines` : "Waiting"}</span>
+                <ChevronDownIcon
+                  className={cn(
+                    "size-3.5 transition-transform lg:hidden",
+                    isLogsOpen && "rotate-180",
+                  )}
+                />
               </span>
-            </div>
+            </button>
             <pre
               ref={logRef}
               role="log"
               aria-live="polite"
               aria-label="FFmpeg 实时日志"
-              className="h-28 overflow-auto whitespace-pre-wrap break-words bg-muted/50 p-2.5 font-mono text-[10px] leading-4 text-muted-foreground"
+              className={cn(
+                "h-28 overflow-auto whitespace-pre-wrap break-words border-t bg-muted/50 p-2.5 font-mono text-[10px] leading-4 text-muted-foreground",
+                !isLogsOpen && "hidden lg:block",
+              )}
             >
               {ffmpeg.logs.length > 0 ? ffmpeg.logs.join("\n") : "等待开始转换…"}
             </pre>
           </section>
+
           {showCommand && (
             <section className="mt-3 overflow-hidden rounded-md border" aria-labelledby="command-title">
               <div className="flex items-center justify-between gap-2 border-b px-2.5 py-2">
@@ -803,10 +884,10 @@ export default function VideoToX() {
           )}
         </div>
 
-        <div className="shrink-0 space-y-2 border-t bg-card p-3">
+        <div className="sticky bottom-0 z-20 shrink-0 space-y-2 border-t bg-card/95 px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur lg:static lg:bg-card lg:p-3">
           {(isBusy || ffmpeg.progress > 0) && (
             <div className="space-y-1.5">
-              <div className="flex justify-between font-mono text-[9px] text-muted-foreground">
+              <div className="flex justify-between font-mono text-[10px] text-muted-foreground">
                 <span>{ffmpeg.isLoading ? "初始化引擎" : `${Math.round(ffmpeg.progress)}%`}</span>
                 <span>{ffmpeg.isLoading ? "Local core" : `${Math.floor(ffmpeg.transcodedTime)}s`}</span>
               </div>
@@ -817,22 +898,37 @@ export default function VideoToX() {
             </div>
           )}
           <div className="grid grid-cols-[0.85fr_1.15fr] gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={form.handleSubmit(generateOnly)} disabled={ffmpeg.isDoing}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-10 lg:h-8"
+              onClick={form.handleSubmit(generateOnly)}
+              disabled={ffmpeg.isDoing}
+            >
               <CopyIcon className="mr-1.5" />生成指令
             </Button>
-            <Button type="button" size="sm" onClick={form.handleSubmit(convert)} disabled={isBusy}>
+            <Button
+              type="button"
+              size="sm"
+              className="h-10 lg:h-8"
+              onClick={form.handleSubmit(convert)}
+              disabled={isBusy}
+            >
               {isBusy ? <HugeiconsLoading03 className="mr-1.5 animate-spin" /> : <LightningBoltIcon className="mr-1.5" />}
               {ffmpeg.isLoading ? "加载引擎" : ffmpeg.isDoing ? "转换中" : "开始转换"}
             </Button>
           </div>
           {isBusy && (
-            <Button type="button" variant="ghost" size="sm" className="h-7 w-full text-xs" onClick={ffmpeg.cancel}>
+            <Button type="button" variant="ghost" size="sm" className="h-8 w-full text-xs lg:h-7" onClick={ffmpeg.cancel}>
               <StopIcon className="mr-1.5" />取消任务
             </Button>
           )}
-          <p className="min-h-4 truncate text-center font-mono text-[9px] text-muted-foreground" role="status" aria-live="polite">
-            {actionMessage || "Compatible core · 浏览器本地处理"}
-          </p>
+          {actionMessage && (
+            <p className="truncate text-center font-mono text-[10px] text-muted-foreground" role="status" aria-live="polite">
+              {actionMessage}
+            </p>
+          )}
         </div>
       </aside>
     </div>
