@@ -9,11 +9,11 @@
 ## 能力
 
 - 支持 MP4、WEBM、MOV、MKV、AVI、GIF、WEBP、FLV、MPG、OGV、WMV 11 种输出格式
-- 基于 [React Timeline Editor](https://github.com/xzdarcy/react-timeline-editor) 的可拖拽、可缩放视频时间线与实时预览
+- 桌面端基于 [React Timeline Editor](https://github.com/xzdarcy/react-timeline-editor) 的可缩放时间线（支持 `Space` / `I` / `O` 快捷键），移动端提供专用触控双滑块裁剪条（支持 0.1s/0.5s 微调与选区预览播放）
 - 分辨率（自动读取原视频宽度避免误放大）、帧率、码率模式、H.264 编码速度 preset、codec-specific quality、循环和像素格式参数
-- 输出格式与 codec、rate control、循环、帧率及像素格式联动，切换格式时保留兼容参数，不支持的参数会禁用或阻止生成命令
+- 输出格式与 codec 参数联动：自动隐藏不适用项、切换格式保留兼容设置，并将编码速度/像素格式收纳入“高级参数”
 - 实时同步、可复制的原生 FFmpeg 指令（MP4 / MOV 默认启用 `-movflags +faststart`）
-- 单页 100vh 编辑器布局，支持无闪白 Light / Dark mode，以及转换后的体积对比与重新下载
+- 响应式布局：桌面端 100vh 分栏工作台，移动端自然纵向滚动 + 底部吸底操作栏，支持无闪白 Light / Dark mode 及转换后体积对比与重新下载
 - FFmpeg core 随应用同源部署，使用 `WORKERFS` 按需挂载源文件，不依赖第三方 CDN
 - 使用稳定的 Compatible core，避免部分浏览器中 Multi-thread worker 卡死
 - 转换进度、日志、错误恢复与任务取消

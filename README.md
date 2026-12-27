@@ -9,11 +9,11 @@ A browser-local workbench for converting, trimming, and compressing video. Sourc
 ## Features
 
 - 11 output formats: MP4, WEBM, MOV, MKV, AVI, GIF, WEBP, FLV, MPG, OGV, and WMV
-- Draggable, zoomable video timeline and live preview powered by [React Timeline Editor](https://github.com/xzdarcy/react-timeline-editor)
+- Desktop zoomable timeline powered by [React Timeline Editor](https://github.com/xzdarcy/react-timeline-editor) (`Space` / `I` / `O` shortcuts) and a dedicated mobile touch range trimmer with 0.1s/0.5s micro-nudging and selection playback
 - Resolution (auto-fitted to source width to avoid upscaling), frame rate, rate control, H.264 speed preset, codec-specific quality, loop, and pixel format controls
-- Capability-aware parameter linkage: unsupported combinations are disabled or rejected before execution, while compatible settings are preserved across format switches
+- Capability-aware parameter linkage: irrelevant controls are hidden, compatible settings are preserved across format switches, and secondary codec knobs are grouped under Advanced settings
 - Live-synced copyable native FFmpeg command generation (with `-movflags +faststart` for MP4/MOV)
-- Compact single-page `100vh` editor with persistent Light / Dark mode and post-conversion size comparison + re-download
+- Responsive layout: `100vh` split studio on desktop, natural single-column scroll with sticky action bar on mobile, and persistent Light / Dark mode with post-conversion size comparison + re-download
 - Same-origin bundled FFmpeg core with `WORKERFS` input mounting and no runtime dependency on a third-party CDN
 - Stable Compatible core that avoids Multi-thread worker stalls seen in some browsers
 - Live progress, persistent logs, error recovery, and task cancellation
