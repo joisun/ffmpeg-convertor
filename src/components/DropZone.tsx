@@ -1,6 +1,11 @@
 import { UploadIcon } from "@radix-ui/react-icons";
 import { useRef, useState } from "react";
-import { cn, formatFileSize } from "@/lib/utils";
+import {
+  VIDEO_FILE_ACCEPT,
+  cn,
+  formatFileSize,
+  isSupportedVideoFile,
+} from "@/lib/utils";
 
 const MAX_FILE_SIZE = 2 * 1024 * 1024 * 1024;
 
@@ -13,7 +18,7 @@ interface DropzoneProps {
 export default function Dropzone({
   onChange,
   className,
-  accept = "video/*",
+  accept = VIDEO_FILE_ACCEPT,
 }: DropzoneProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [dragActive, setDragActive] = useState(false);
@@ -22,8 +27,8 @@ export default function Dropzone({
   const handleFile = (file?: File) => {
     if (!file) return;
 
-    if (!file.type.startsWith("video/")) {
-      setError("请选择浏览器可识别的视频文件。");
+    if (!isSupportedVideoFile(file)) {
+      setError("请选择常见视频文件（如 MP4、MOV、WEBM、MKV、AVI、FLV）。");
       return;
     }
 
@@ -75,7 +80,10 @@ export default function Dropzone({
         ref={fileInputRef}
         type="file"
         accept={accept}
-        onChange={(event) => handleFile(event.target.files?.[0])}
+        onChange={(event) => {
+          handleFile(event.target.files?.[0]);
+          event.target.value = "";
+        }}
         className="sr-only"
         tabIndex={-1}
       />

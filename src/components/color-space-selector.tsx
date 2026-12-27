@@ -1,3 +1,4 @@
+import * as React from "react";
 import {
   Select,
   SelectContent,
@@ -8,7 +9,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-interface BiteRateSelectorProps extends React.HTMLAttributes<HTMLElement> {
+interface ColorSpaceSelectorProps
+  extends Omit<React.ComponentPropsWithoutRef<typeof SelectTrigger>, "value"> {
   onValueChange: (value: string) => void;
   value?: string;
   allowedValues?: readonly string[];
@@ -52,12 +54,10 @@ const groups = [
   },
 ] as const;
 
-export default function ColorSpaceSelector({
-  value,
-  onValueChange,
-  allowedValues,
-  disabled,
-}: BiteRateSelectorProps) {
+const ColorSpaceSelector = React.forwardRef<
+  React.ElementRef<typeof SelectTrigger>,
+  ColorSpaceSelectorProps
+>(({ value, onValueChange, allowedValues, disabled, ...triggerProps }, ref) => {
   const allowed = new Set(
     allowedValues?.length === 0
       ? ["none"]
@@ -72,7 +72,7 @@ export default function ColorSpaceSelector({
 
   return (
     <Select value={value} onValueChange={onValueChange} disabled={disabled}>
-      <SelectTrigger>
+      <SelectTrigger ref={ref} {...triggerProps}>
         <SelectValue placeholder="选择颜色空间" />
       </SelectTrigger>
       <SelectContent>
@@ -89,4 +89,7 @@ export default function ColorSpaceSelector({
       </SelectContent>
     </Select>
   );
-}
+});
+ColorSpaceSelector.displayName = "ColorSpaceSelector";
+
+export default ColorSpaceSelector;

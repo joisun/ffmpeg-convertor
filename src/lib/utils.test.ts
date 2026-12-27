@@ -1,12 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
   type GenerateFFmpegParams,
+  MAX_OUTPUT_STEM_LENGTH,
   OUTPUT_FORMATS,
   OUTPUT_PROFILES,
+  extractFFmpegError,
   formatFileSize,
+  formatTimecode,
   generateFFmpegCommand,
+  getDefaultOutputWidth,
   getFilenameStem,
   getInputFilename,
+  isSupportedVideoFile,
+  parseTimecodeToSeconds,
   sanitizeFilename,
   secondsToTime,
 } from "./utils";
@@ -37,10 +43,14 @@ describe("generateFFmpegCommand", () => {
       "libx264",
       "-c:a",
       "aac",
+      "-preset",
+      "veryfast",
       "-crf",
       "23",
       "-pix_fmt",
       "yuv420p",
+      "-movflags",
+      "+faststart",
       "result.mp4",
     ]);
     expect(command).toContain("'input file.mp4'");
@@ -167,22 +177,83 @@ describe("generateFFmpegCommand", () => {
         compression: 0,
       }),
     ).toThrow("VP8 CRF 必须在 4–63 之间");
+
+    expect(() =>
+      generateFFmpegCommand({
+        ...defaultParams,
+        filetype: "webm",
+        preset: "veryfast",
+      }),
+    ).toThrow("WEBM 不支持编码速度预设");
+  });
+
+  it("supports custom libx264 preset and enables faststart on MP4/MOV", () => {
+    const mov = generateFFmpegCommand({
+      ...defaultParams,
+      filetype: "mov",
+      preset: "fast",
+    }).commandParts.executeParts;
+    const mkv = generateFFmpegCommand({
+      ...defaultParams,
+      filetype: "mkv",
+      preset: "medium",
+    }).commandParts.executeParts;
+
+    expect(mov[mov.indexOf("-preset") + 1]).toBe("fast");
+    expect(mov.slice(mov.indexOf("-movflags"), mov.indexOf("-movflags") + 2)).toEqual([
+      "-movflags",
+      "+faststart",
+    ]);
+    expect(mkv[mkv.indexOf("-preset") + 1]).toBe("medium");
+    expect(mkv).not.toContain("-movflags");
   });
 });
 
 describe("filename helpers", () => {
-  it("creates safe, non-empty virtual filenames", () => {
+  it("creates safe, bounded, non-empty virtual filenames", () => {
     expect(sanitizeFilename("旅行 2026 (final).MP4")).toBe("2026final.mp4");
     expect(sanitizeFilename("旅行.mov")).toBe("output.mov");
     expect(getFilenameStem("---.mp4")).toBe("output");
     expect(getInputFilename("clip.webm")).toBe("input.webm");
+
+    const longStem = getFilenameStem(
+      "Screen_Recording_2026-08-21_final_exported_version_for_client_review.mp4",
+    );
+    expect(longStem.length).toBeLessThanOrEqual(MAX_OUTPUT_STEM_LENGTH);
+    expect(longStem).toMatch(/^[a-zA-Z0-9_][a-zA-Z0-9_-]*$/);
+  });
+
+  it("recognizes video files by MIME type or common container extensions", () => {
+    expect(isSupportedVideoFile({ name: "clip.mp4", type: "video/mp4" })).toBe(true);
+    expect(isSupportedVideoFile({ name: "movie.mkv", type: "" })).toBe(true);
+    expect(isSupportedVideoFile({ name: "capture.FLV", type: "application/octet-stream" })).toBe(
+      true,
+    );
+    expect(isSupportedVideoFile({ name: "photo.png", type: "image/png" })).toBe(false);
+    expect(isSupportedVideoFile({ name: "readme.txt", type: "" })).toBe(false);
   });
 });
 
-describe("display helpers", () => {
-  it("formats durations and file sizes defensively", () => {
+describe("display and media helpers", () => {
+  it("formats durations, timecodes, widths, file sizes, and error logs", () => {
     expect(secondsToTime(3661.9)).toBe("01:01:01");
     expect(secondsToTime(Number.NaN)).toBe("00:00:00");
+    expect(formatTimecode(62.5)).toBe("00:01:02.500");
+    expect(parseTimecodeToSeconds("00:01:02.500")).toBe(62.5);
+    expect(parseTimecodeToSeconds("01:30")).toBe(90);
+    expect(parseTimecodeToSeconds("12.5")).toBe(12.5);
+    expect(parseTimecodeToSeconds("00:75:00")).toBeNull();
+    expect(getDefaultOutputWidth(720)).toBe(720);
+    expect(getDefaultOutputWidth(1920)).toBe(1280);
+    expect(getDefaultOutputWidth(853)).toBe(852);
     expect(formatFileSize(1024 * 1024)).toBe("1.0 MB");
+    expect(
+      extractFFmpegError([
+        "正在初始化 Compatible core…",
+        "ffmpeg version 5.1.4",
+        "[libx264 @ 0x1] width not divisible by 2 (1281x720)",
+        "Error initializing output stream 0:0",
+      ]),
+    ).toBe("Error initializing output stream 0:0");
   });
 });

@@ -5,6 +5,115 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+export const MAX_OUTPUT_STEM_LENGTH = 50;
+
+export const VIDEO_FILE_EXTENSIONS = [
+  "mp4",
+  "mov",
+  "webm",
+  "avi",
+  "mkv",
+  "flv",
+  "mpg",
+  "mpeg",
+  "ogv",
+  "wmv",
+  "m4v",
+  "ts",
+  "mts",
+  "m2ts",
+  "3gp",
+] as const;
+
+export const VIDEO_FILE_ACCEPT = `video/*,${VIDEO_FILE_EXTENSIONS.map((ext) => `.${ext}`).join(",")}`;
+
+export function isSupportedVideoFile(file: Pick<File, "name" | "type">): boolean {
+  if (file.type.startsWith("video/")) return true;
+  const dotIndex = file.name.lastIndexOf(".");
+  if (dotIndex <= 0) return false;
+  const extension = file.name.slice(dotIndex + 1).toLowerCase();
+  return (VIDEO_FILE_EXTENSIONS as readonly string[]).includes(extension);
+}
+
+export function formatTimecode(value: number): string {
+  const safeValue = Number.isFinite(value) ? Math.max(0, value) : 0;
+  const totalMilliseconds = Math.round(safeValue * 1000);
+  const hours = Math.floor(totalMilliseconds / 3_600_000);
+  const minutes = Math.floor((totalMilliseconds % 3_600_000) / 60_000);
+  const seconds = Math.floor((totalMilliseconds % 60_000) / 1000);
+  const milliseconds = totalMilliseconds % 1000;
+
+  return `${[hours, minutes, seconds]
+    .map((part) => String(part).padStart(2, "0"))
+    .join(":")}.${String(milliseconds).padStart(3, "0")}`;
+}
+
+export function parseTimecodeToSeconds(value: string): number | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+
+  const parts = trimmed.split(":");
+  if (parts.length > 3) return null;
+
+  const numericParts = parts.map((part) => Number(part));
+  if (numericParts.some((part) => !Number.isFinite(part) || part < 0)) return null;
+
+  if (parts.length === 1) return numericParts[0];
+  if (parts.length === 2) {
+    const [minutes, seconds] = numericParts;
+    if (seconds >= 60) return null;
+    return minutes * 60 + seconds;
+  }
+  const [hours, minutes, seconds] = numericParts;
+  if (minutes >= 60 || seconds >= 60) return null;
+  return hours * 3600 + minutes * 60 + seconds;
+}
+
+export function getDefaultOutputWidth(sourceWidth: number, maxWidth = 1280): number {
+  if (!Number.isFinite(sourceWidth) || sourceWidth <= 0) return maxWidth;
+  const clamped = Math.min(maxWidth, Math.max(16, Math.floor(sourceWidth)));
+  return clamped % 2 === 0 ? clamped : Math.max(16, clamped - 1);
+}
+
+export function extractFFmpegError(logs: readonly string[]): string | null {
+  const errorPatterns = [
+    /error/i,
+    /invalid/i,
+    /unsupported/i,
+    /failed/i,
+    /unable/i,
+    /could not/i,
+    /cannot/i,
+    /no such file/i,
+    /not divisible/i,
+    /out of memory/i,
+  ];
+  const ignoredPatterns = [
+    /^aborted\(\)$/i,
+    /^正在/,
+    /^开始执行/,
+    /^编码完成/,
+    /^已生成/,
+    /^Compatible core/i,
+    /^ffmpeg version/i,
+    /^\s*built with/i,
+    /^\s*configuration:/i,
+    /^\s*lib[a-z0-9]+\s+\d+/i,
+  ];
+
+  const meaningful = logs
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0 && !ignoredPatterns.some((pattern) => pattern.test(line)));
+
+  for (let index = meaningful.length - 1; index >= 0; index -= 1) {
+    if (errorPatterns.some((pattern) => pattern.test(meaningful[index]))) {
+      return meaningful[index];
+    }
+  }
+
+  return meaningful.at(-1) ?? null;
+}
+
 export function secondsToTime(duration: number): string {
   const safeDuration = Number.isFinite(duration) ? Math.max(0, duration) : 0;
   const totalSeconds = Math.floor(safeDuration);
@@ -39,6 +148,8 @@ export const OUTPUT_FORMATS = [
 export type OutputFormat = (typeof OUTPUT_FORMATS)[number];
 export type RateControlMode = "quality" | "bitrate" | "none";
 export type QualityKind = "crf" | "qscale" | "webp-quality";
+export const H264_PRESETS = ["ultrafast", "veryfast", "fast", "medium"] as const;
+export type VideoPreset = (typeof H264_PRESETS)[number];
 
 export type OutputProfile = {
   extension: OutputFormat;
@@ -56,6 +167,9 @@ export type OutputProfile = {
     defaultValue: number;
     lowerIsBetter: boolean;
   } | null;
+  presets?: readonly VideoPreset[];
+  defaultPreset?: VideoPreset;
+  extraOutputArgs?: readonly string[];
   frameRate: {
     min: number;
     max: number;
@@ -143,6 +257,9 @@ export const OUTPUT_PROFILES: Record<OutputFormat, OutputProfile> = {
     rateControlModes: ["quality", "bitrate"],
     defaultRateControl: "quality",
     quality: h264Quality,
+    presets: H264_PRESETS,
+    defaultPreset: "veryfast",
+    extraOutputArgs: ["-movflags", "+faststart"],
     frameRate: DEFAULT_FRAME_RATE,
     pixelFormats: H264_PIXEL_FORMATS,
     defaultPixelFormat: "yuv420p",
@@ -171,6 +288,8 @@ export const OUTPUT_PROFILES: Record<OutputFormat, OutputProfile> = {
     rateControlModes: ["quality", "bitrate"],
     defaultRateControl: "quality",
     quality: h264Quality,
+    presets: H264_PRESETS,
+    defaultPreset: "veryfast",
     frameRate: DEFAULT_FRAME_RATE,
     pixelFormats: H264_PIXEL_FORMATS,
     defaultPixelFormat: "yuv420p",
@@ -185,6 +304,9 @@ export const OUTPUT_PROFILES: Record<OutputFormat, OutputProfile> = {
     rateControlModes: ["quality", "bitrate"],
     defaultRateControl: "quality",
     quality: h264Quality,
+    presets: H264_PRESETS,
+    defaultPreset: "veryfast",
+    extraOutputArgs: ["-movflags", "+faststart"],
     frameRate: DEFAULT_FRAME_RATE,
     pixelFormats: H264_PIXEL_FORMATS,
     defaultPixelFormat: "yuv420p",
@@ -299,6 +421,7 @@ export type GenerateFFmpegParams = {
   fps: number;
   loop: number;
   pix_fmt?: string;
+  preset?: VideoPreset;
   rateControl: RateControlMode;
   width: number;
   filetype: OutputFormat;
@@ -314,7 +437,7 @@ export type CommandPartsType = {
 };
 
 function quoteShellArgument(argument: string): string {
-  if (/^[a-zA-Z0-9_./:=,-]+$/.test(argument)) return argument;
+  if (/^[a-zA-Z0-9_./:=,+-]+$/.test(argument)) return argument;
   return `'${argument.replaceAll("'", `'\\''`)}'`;
 }
 
@@ -326,6 +449,7 @@ export function generateFFmpegCommand(
     compression,
     fps,
     loop,
+    preset,
     rateControl,
     width,
     filetype,
@@ -340,6 +464,7 @@ export function generateFFmpegCommand(
     fps,
     loop,
     pix_fmt,
+    preset,
     rateControl,
     width,
     input,
@@ -389,6 +514,13 @@ export function generateFFmpegCommand(
   if (!profile.loop && options.loop !== 0) {
     throw new Error(`${profile.label} 不支持循环次数参数。`);
   }
+  if (!profile.presets && options.preset) {
+    throw new Error(`${profile.label} 不支持编码速度预设。`);
+  }
+  const resolvedPreset = profile.presets ? (options.preset ?? profile.defaultPreset) : undefined;
+  if (profile.presets && resolvedPreset && !profile.presets.includes(resolvedPreset)) {
+    throw new Error(`${profile.label} 不支持编码速度预设 ${resolvedPreset}。`);
+  }
 
   if (options.trim?.start) {
     executeParts.push("-ss", options.trim.start);
@@ -414,6 +546,10 @@ export function generateFFmpegCommand(
     executeParts.push("-c:a", profile.audioCodec);
   } else {
     executeParts.push("-an");
+  }
+
+  if (resolvedPreset) {
+    executeParts.push("-preset", resolvedPreset);
   }
 
   if (options.rateControl === "bitrate") {
@@ -449,6 +585,10 @@ export function generateFFmpegCommand(
     executeParts.push("-pix_fmt", pixelFormat);
   }
 
+  if (profile.extraOutputArgs?.length) {
+    executeParts.push(...profile.extraOutputArgs);
+  }
+
   executeParts.push(output);
 
   return {
@@ -469,7 +609,9 @@ export function sanitizeFilename(filename: string): string {
     rawName
       .normalize("NFKD")
       .replace(/[^a-zA-Z0-9_-]/g, "")
-      .replace(/^-+|-+$/g, "") || "output";
+      .replace(/^-+|-+$/g, "")
+      .slice(0, MAX_OUTPUT_STEM_LENGTH)
+      .replace(/-+$/g, "") || "output";
   const extension = rawExtension.replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
 
   return extension ? `${name}.${extension}` : name;

@@ -17,6 +17,10 @@ export default function Header() {
     document.documentElement.classList.toggle("dark", theme === "dark");
     document.documentElement.style.colorScheme = theme;
     window.localStorage.setItem(THEME_KEY, theme);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute("content", theme === "dark" ? "#10131a" : "#f3f5f8");
+    }
   }, [theme]);
 
   const nextTheme = theme === "dark" ? "light" : "dark";
@@ -25,7 +29,7 @@ export default function Header() {
     <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b bg-card px-3 sm:px-4">
       <div className="flex min-w-0 items-center gap-2.5" aria-label="FFmpeg Converter 视频工作台">
         <img
-          src="/logo.svg"
+          src={`${import.meta.env.BASE_URL}logo.svg`}
           alt=""
           aria-hidden="true"
           className="size-8 shrink-0 object-contain"

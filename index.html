@@ -6,8 +6,22 @@
   <link rel="icon" type="image/svg+xml" href="/logo.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="在浏览器本地完成视频转换、裁剪与压缩。文件不会上传到服务器。" />
-  <meta name="theme-color" content="#f6f2e7" />
+  <meta name="theme-color" content="#f3f5f8" />
   <title>FFmpeg Converter · 本地视频转换</title>
+  <script>
+    (() => {
+      try {
+        const saved = localStorage.getItem("ffmpeg-converter:theme");
+        const dark =
+          saved === "dark" ||
+          (saved !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.classList.toggle("dark", dark);
+        document.documentElement.style.colorScheme = dark ? "dark" : "light";
+        const meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", dark ? "#10131a" : "#f3f5f8");
+      } catch {}
+    })();
+  </script>
 </head>
 
 <body>
