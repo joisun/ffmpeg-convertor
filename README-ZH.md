@@ -10,11 +10,11 @@
 
 - 支持 MP4、WEBM、MOV、MKV、AVI、GIF、WEBP、FLV、MPG、OGV、WMV 11 种输出格式
 - 基于 [React Timeline Editor](https://github.com/xzdarcy/react-timeline-editor) 的可拖拽、可缩放视频时间线与实时预览
-- 分辨率、帧率、码率模式、codec-specific quality、循环和像素格式参数
-- 输出格式与 codec、rate control、循环、帧率及像素格式联动，不支持的参数会禁用或阻止生成命令
-- 生成可复制的原生 FFmpeg 指令
-- 单页 100vh 编辑器布局，支持跟随系统且可记忆的 Light / Dark mode
-- FFmpeg core 随应用同源部署，不依赖转换时临时访问第三方 CDN
+- 分辨率（自动读取原视频宽度避免误放大）、帧率、码率模式、H.264 编码速度 preset、codec-specific quality、循环和像素格式参数
+- 输出格式与 codec、rate control、循环、帧率及像素格式联动，切换格式时保留兼容参数，不支持的参数会禁用或阻止生成命令
+- 实时同步、可复制的原生 FFmpeg 指令（MP4 / MOV 默认启用 `-movflags +faststart`）
+- 单页 100vh 编辑器布局，支持无闪白 Light / Dark mode，以及转换后的体积对比与重新下载
+- FFmpeg core 随应用同源部署，使用 `WORKERFS` 按需挂载源文件，不依赖第三方 CDN
 - 使用稳定的 Compatible core，避免部分浏览器中 Multi-thread worker 卡死
 - 转换进度、日志、错误恢复与任务取消
 - 输入/输出虚拟文件在任务结束后自动清理
@@ -58,7 +58,7 @@ pnpm checkbuild
 pnpm audit --prod
 ```
 
-- `test`：运行 11 种输出 profile、参数互斥、非法组合和文件名处理的单元测试
+- `test`：运行 11 种输出 profile、参数互斥、速度 preset、faststart、非法组合、文件识别和文件名处理的单元测试
 - `lint`：运行 ESLint，warning 也会使检查失败
 - `checkbuild`：先执行 TypeScript project build，再构建 production bundle
 - `audit --prod`：检查 production dependency 漏洞

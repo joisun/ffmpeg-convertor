@@ -10,11 +10,11 @@ A browser-local workbench for converting, trimming, and compressing video. Sourc
 
 - 11 output formats: MP4, WEBM, MOV, MKV, AVI, GIF, WEBP, FLV, MPG, OGV, and WMV
 - Draggable, zoomable video timeline and live preview powered by [React Timeline Editor](https://github.com/xzdarcy/react-timeline-editor)
-- Resolution, frame rate, rate control, codec-specific quality, loop, and pixel format controls
-- Capability-aware parameter linkage: unsupported combinations are disabled or rejected before execution
-- Copyable native FFmpeg command generation
-- Compact single-page `100vh` editor with persistent Light / Dark mode
-- Same-origin bundled FFmpeg core with no runtime dependency on a third-party CDN
+- Resolution (auto-fitted to source width to avoid upscaling), frame rate, rate control, H.264 speed preset, codec-specific quality, loop, and pixel format controls
+- Capability-aware parameter linkage: unsupported combinations are disabled or rejected before execution, while compatible settings are preserved across format switches
+- Live-synced copyable native FFmpeg command generation (with `-movflags +faststart` for MP4/MOV)
+- Compact single-page `100vh` editor with persistent Light / Dark mode and post-conversion size comparison + re-download
+- Same-origin bundled FFmpeg core with `WORKERFS` input mounting and no runtime dependency on a third-party CDN
 - Stable Compatible core that avoids Multi-thread worker stalls seen in some browsers
 - Live progress, persistent logs, error recovery, and task cancellation
 - Automatic cleanup of input and output files in FFmpeg's virtual filesystem
@@ -58,7 +58,7 @@ pnpm checkbuild
 pnpm audit --prod
 ```
 
-- `test`: validates all 11 output profiles, mutually exclusive parameters, invalid combinations, and filename handling
+- `test`: validates all 11 output profiles, mutually exclusive parameters, presets, faststart, invalid combinations, file detection, and filename handling
 - `lint`: runs ESLint with warnings treated as failures
 - `checkbuild`: runs the TypeScript project build, then creates the production bundle
 - `audit --prod`: checks production dependencies for known vulnerabilities
